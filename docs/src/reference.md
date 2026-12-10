@@ -20,6 +20,7 @@ pgdsgui
 ```@docs
 uinvalidated
 invalidation_trees
+invalidations_by_package
 precompile_blockers
 filtermod
 findcaller
