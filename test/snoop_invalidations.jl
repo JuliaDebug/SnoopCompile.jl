@@ -311,6 +311,13 @@ end
     @test occursin("PkgC.MyType", str)
     @test occursin("nbits", str)
 
+    # Cached code that fails edge validation belongs to the package that was being loaded
+    pinv = only(filter(p -> p.pkg === PkgD, invalidations_by_package(invalidations)))
+    @test any(t -> any(tree -> tree.reason === :deleting, t.trees), pinv.triggers)
+    str = sprint(show, pinv)
+    @test occursin("rebinding", str) && occursin("PkgC.someconst", str)
+    @test occursin("affecting calls to", str) && occursin("PkgC.nbits", str)
+
     cd(olddir)
     Pkg.activate(cproj)
 end
@@ -376,6 +383,15 @@ end
     end
     transitive_mi = only(SnoopCompile.specializations(which(PkgF.transitive_caller, (Int,))))
     @test any_mi_match(callee_tree.backedges, mi -> mi === transitive_mi)
+
+    # `PkgF`'s cached caller is assigned to `PkgF`, with the method in `PkgE` as the trigger
+    pinvs = invalidations_by_package(invs)
+    @test [p.pkg for p in pinvs] == [PkgE, PkgF]
+    for p in pinvs
+        @test p.count == length(only(p.triggers).mis) == 1
+        @test only(only(p.triggers).trees).method === callee_tree.method
+    end
+    @test occursin(r"PkgF: 1 invalidation from 1 trigger:\n   1  inserting callee\(x::Int\d*\) .* superseding callee\(x::Integer\)", sprint(show, last(pinvs)))
 
     cd(olddir)
     Pkg.activate(cproj)

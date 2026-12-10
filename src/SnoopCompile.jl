@@ -10,6 +10,7 @@ you should prefer them above the more limited tools available on earlier version
 - `@snoop_invalidations`: record invalidations
 - `uinvalidated`: collect unique method invalidations from `@snoop_invalidations`
 - `invalidation_trees`: organize invalidation data into trees
+- `invalidations_by_package`: summarize the invalidations caused by loading each package
 - `filtermod`: select trees that invalidate methods in particular modules
 - `findcaller`: find a path through invalidation trees reaching a particular method
 - `ascend`: interactive analysis of an invalidation tree (with Cthulhu.jl)
@@ -86,6 +87,8 @@ export read_snoop_llvm
 
 include("invalidations.jl")
 export uinvalidated, invalidation_trees, filtermod, findcaller
+
+include("invalidations_by_package.jl")
 
 include("invalidation_and_inference.jl")
 export precompile_blockers
