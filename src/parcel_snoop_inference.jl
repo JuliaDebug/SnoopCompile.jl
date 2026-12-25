@@ -772,6 +772,8 @@ function next_julia_frame(bt, idx, Δ=1; methodinstanceonly::Bool=true, methodon
             if isa(m, Method) && m.name ∈ (:lock, :store_dispatch_backtrace)
                 continue
             end
+            # Exclude the frames that Julia 1.14+ puts between toplevel code and `eval`
+            isa(m, Method) && (m.name === :fl_toplevel_eval || nameof(m.module) === :JuliaLowering) && continue
         end
         return sfs, idx
     end
@@ -1209,6 +1211,7 @@ end
 function linetable_match(linetable, sffile::String, sffunc::String, sfline::Int)
     idxs = Int[]
     for (idx, line) in enumerate(linetable)
+        isempty(line) && continue   # this statement has no source location
         line = last(line)   # the linetable is a vector of vectors
         (line.line == sfline && funcname(line) == sffunc) || continue
         # filename matching is a bit troublesome because of differences in naming of Base & stdlibs, defer it
@@ -1540,8 +1543,8 @@ function suggest(itrig::InferenceTrigger)
                     calleef = nothing
                     rtm = rtcallee.def::Method
                     isssa = false
-                    if isa(callee, GlobalRef) && isa(rtcallee.def, Method)
-                        calleef = getfield(callee.mod, callee.name)
+                    if isa(callee, Union{GlobalRef,Core.BindingPartition}) && isa(rtcallee.def, Method)
+                        calleef, _ = getcalleef(callee, ct)
                         if calleef === Core._apply_iterate
                             callee = stmt.args[3]
                             calleef, isssa = getcalleef(callee, ct)
@@ -1586,7 +1589,7 @@ function suggest(itrig::InferenceTrigger)
                     elseif isa(calleef, UnionAll)
                         tt = Base.unwrap_unionall(calleef)
                         if tt <: Type
-                            T = tt.parameters[1]
+                            T = typeparam(tt)
                         else
                             T = tt
                         end
@@ -1621,6 +1624,8 @@ end
 function getcalleef(@nospecialize(callee), ct)
     if isa(callee, GlobalRef)
         return getfield(callee.mod, callee.name), false
+    elseif isa(callee, Core.BindingPartition)   # replaces `GlobalRef` in optimized code on Julia 1.14+
+        return Base.partition_restriction(callee), false
     elseif isa(callee, Function) || isa(callee, Type)
         return callee, false
     elseif isa(callee, Core.SSAValue)
@@ -1717,10 +1722,13 @@ function Base.show(io::IO, cf::ClosureF)
     end
 end
 
+# Get `T` from `Type{T}`, which isn't a `DataType` on Julia 1.14+
+typeparam(@nospecialize(tt)) = isa(tt, DataType) ? tt.parameters[1] : tt.T
+
 function ft2f(@nospecialize(ft))
+    Base.isType(ft) && return typeparam(ft)
     if isa(ft, DataType)
-        return ft <: Type ? #= Type{T} =# ft.parameters[1] :
-               isdefined(ft, :instance) ? #= Function =# ft.instance : #= closure =# ClosureF(ft)
+        return isdefined(ft, :instance) ? #= Function =# ft.instance : #= closure =# ClosureF(ft)
     end
     error("unhandled: ", ft)
 end

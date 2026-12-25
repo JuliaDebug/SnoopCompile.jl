@@ -701,12 +701,14 @@ end
     end
     @test length(tinf.children) == 2
     node1 = tinf.children[1].children[1].children[1]
-    node2 = tinf.children[2].children[1].children[1]
-    @test node1.ci != node2.ci
-    @test node1.ci.inferred !== nothing
-    @test node2.ci.inferred === nothing
-    @test node1.ci.def == node2.ci.def
     @test node1.ci.def.def.name === :likescp
+    if VERSION < v"1.14-"   # later versions don't record constprop results as separate nodes
+        node2 = tinf.children[2].children[1].children[1]
+        @test node1.ci != node2.ci
+        @test node1.ci.inferred !== nothing
+        @test node2.ci.inferred === nothing
+        @test node1.ci.def == node2.ci.def
+    end
 
     # Printing
     M = Module()

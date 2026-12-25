@@ -15,7 +15,7 @@ using SnoopCompileCore, SnoopCompile
 
     times, info = SnoopCompile.read_snoop_llvm("func_names.csv", "llvm_timings.yaml")
 
-    @test length(times) == 3  # i(), h(), g()
+    @test sum(length ∘ last, times) == 3  # i(), h(), g(), which may be optimized together
     @test length(info) == 3  # i(), h(), g()
 
     rm("func_names.csv")
