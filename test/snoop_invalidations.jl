@@ -181,7 +181,7 @@ end
     @test SnooprTests.mccc2(cas, 1) == 10
     trees = invalidation_trees(@snoop_invalidations SnooprTests.mc(x::AbstractFloat, y::Int) = x == y)
     root = only(trees).backedges[1]
-    @test length(root.children) == 2
+    @test count(child -> child.mi.def.name === :mcc, root.children) == 2  # `mccc2` may also be a direct child
     m = which(SnooprTests.mccc1, (Any, Any))
     ft = findcaller(m, trees)
     fnode = only(ft.backedges)
@@ -292,15 +292,19 @@ end
     @test root.mi == only(SnoopCompile.specializations(only(methods(PkgD.call_nbits_integer))))
 
     btrees = filter(tree -> isa(tree.method, Core.Binding), trees)
-    tree = only(filter(tree -> tree.method.globalref.name == :undefined_function, btrees))
-    @test length(tree.mt_backedges) == 1
+    if VERSION < v"1.14-"   # later versions don't invalidate callers of a name that is still undefined
+        tree = only(filter(tree -> tree.method.globalref.name == :undefined_function, btrees))
+        @test length(tree.mt_backedges) == 1
+    end
+    # Before Julia 1.14 the root is `getproperty(::Module, ::Symbol)`, and its child uses the binding
+    binding_user(root) = VERSION < v"1.14-" ? only(root.children) : root
     tree = only(filter(tree -> tree.method.globalref.name == :someconst, btrees))
     _, root = only(tree.mt_backedges)
-    node = only(root.children)
+    node = binding_user(root)
     @test node.mi.def == only(methods(PkgD.uses_someconst))
     tree = only(filter(tree -> tree.method.globalref.name == :MyType, btrees))
     _, root = only(tree.mt_backedges)
-    node = only(root.children)
+    node = binding_user(root)
     @test node.mi.def == only(methods(PkgD.calls_mytype))
 
     # Bindings have no file/line, and are reported by their qualified name

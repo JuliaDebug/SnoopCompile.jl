@@ -40,6 +40,10 @@ let known_type_cache = IdDict{Tuple{Module,Tuple{Vararg{Symbol}},Symbol},Bool}()
         if isa(T, Union)
             return known_type(mod, T.a) & known_type(mod, T.b)
         end
+        if Base.isType(T)
+            p = typeparam(T)
+            return !isa(p, Union{Type,TypeVar}) || known_type(mod, p)
+        end
         T = T::DataType
         tn = T.name
         tpath = fullname(tn.module)
@@ -260,4 +264,5 @@ spectypes(_) = nothing
 funcname(line) = funcname(line.method)
 funcname(mi::MethodInstance) = funcname(mi.def)
 funcname(m::Method) = String(m.name)
+funcname(name::Symbol) = String(name)
 funcname(::Module) = nothing

@@ -45,6 +45,7 @@ else
     # Julia 1.12+
     Dict{Union{UInt, Base.InterpreterIP}, Vector{StackTraces.StackFrame}}()
 end
+const merged_lookups = empty(lookups)   # the same after `merge_macro_frames`
 lookups_key(ip) = ip
 lookups_key(ip::Ptr{Nothing}) = UInt(ip)
 
@@ -750,6 +751,29 @@ function callermodule(itrig::InferenceTrigger)
     return nothing
 end
 
+# Julia 1.14+ adds a "macro expansion" frame for all code passed to a macro, even code the user wrote.
+# Is this such a frame, given the method and file of the frame it's inlined into?
+# Code from the body of a macro is in another file or, normally, before the method.
+is_user_macro_frame(func, file, line, m, outerfile) =
+    func == "macro expansion" && isa(m, Method) && file == outerfile && line >= m.line
+
+# Merge such frames into the frame of their method, keeping the more precise line
+function merge_macro_frames(sfs::Vector{StackFrame})
+    merged = StackFrame[]
+    for sf in Iterators.reverse(sfs)
+        if !isempty(merged)
+            outer = first(merged)
+            m = isa(outer.linfo, Union{MethodInstance,CodeInstance}) ? methodinstance(outer.linfo).def : nothing
+            if is_user_macro_frame(String(sf.func), sf.file, sf.line, m, outer.file)
+                merged[1] = StackFrame(outer.func, outer.file, sf.line, outer.linfo, outer.from_c, outer.inlined, outer.pointer)
+                continue
+            end
+        end
+        pushfirst!(merged, sf)
+    end
+    return merged
+end
+
 # Select the next (caller) frame that's a Julia (as opposed to C) frame; returns the stackframe and its index in bt, or nothing
 function next_julia_frame(bt, idx, Δ=1; methodinstanceonly::Bool=true, methodonly::Bool=true)
     while 1 <= idx+Δ <= length(bt)
@@ -772,8 +796,10 @@ function next_julia_frame(bt, idx, Δ=1; methodinstanceonly::Bool=true, methodon
             if isa(m, Method) && m.name ∈ (:lock, :store_dispatch_backtrace)
                 continue
             end
+            # Exclude the frames that Julia 1.14+ puts between toplevel code and `eval`
+            isa(m, Method) && (m.name === :fl_toplevel_eval || nameof(m.module) === :JuliaLowering) && continue
         end
-        return sfs, idx
+        return get!(() -> merge_macro_frames(sfs), merged_lookups, ip), idx
     end
     return nothing
 end
@@ -1206,11 +1232,23 @@ filtermod(mod::Module, loctrigs::AbstractVector{LocationTriggers}) = filter(loct
     any(==(mod) ∘ callermodule, loctrig.itrigs)
 end
 
+# `funcname` of the innermost scope, skipping the ones that `merge_macro_frames` would merge
+function scopename(scopes)
+    i = lastindex(scopes)
+    while i > firstindex(scopes)
+        line, outer = scopes[i], scopes[i-1]
+        m = isa(outer.method, MethodInstance) ? outer.method.def : outer.method
+        is_user_macro_frame(funcname(line), line.file, line.line, m, outer.file) || break
+        i -= 1
+    end
+    return funcname(scopes[i])
+end
+
 function linetable_match(linetable, sffile::String, sffunc::String, sfline::Int)
     idxs = Int[]
-    for (idx, line) in enumerate(linetable)
-        line = last(line)   # the linetable is a vector of vectors
-        (line.line == sfline && funcname(line) == sffunc) || continue
+    for (idx, scopes) in enumerate(linetable)
+        isempty(scopes) && continue   # this statement has no source location
+        (last(scopes).line == sfline && scopename(scopes) == sffunc) || continue
         # filename matching is a bit troublesome because of differences in naming of Base & stdlibs, defer it
         # in case there is only one match
         push!(idxs, idx)
@@ -1229,6 +1267,17 @@ linetable_match(linetable, sf::StackTraces.StackFrame) =
     linetable_match(linetable, String(sf.file)::String, String(sf.func)::String, Int(sf.line)::Int)
 
 ### suggestions
+
+# Do these frames come from code called directly by a `@testset`?
+function from_testset(sfs)
+    itest = findfirst(sf -> match(rextest, String(sf.file)) !== nothing, sfs)
+    itest === nothing || return itest > 1
+    # On Julia 1.14+ only the debuginfo of the whole toplevel block mentions Test
+    linfo = last(sfs).linfo
+    return isa(linfo, CodeInfo) && mentions_test(linfo.debuginfo)
+end
+mentions_test(di::Core.DebugInfo) =
+    (isa(di.def, Symbol) && match(rextest, String(di.def)) !== nothing) || any(mentions_test, di.edges)
 
 @enum Suggestion begin
     UnspecCall     # a call with unspecified argtypes
@@ -1452,8 +1501,7 @@ function suggest(itrig::InferenceTrigger)
     ret = next_julia_frame(itrig.node.bt, 1; methodinstanceonly=false, methodonly=false)
     if ret !== nothing
         sfs, idx = ret
-        itest = findfirst(sf -> match(rextest, String(sf.file)) !== nothing, sfs)
-        if itest !== nothing && itest > 1
+        if from_testset(sfs)
             fromtest = true
             push!(s.categories, FromTestDirect)
         end
@@ -1463,8 +1511,7 @@ function suggest(itrig::InferenceTrigger)
         ret = next_julia_frame(itrig.node.bt, itrig.btidx; methodinstanceonly=false, methodonly=false)
         if ret !== nothing
             sfs, idx = ret
-            itest = findfirst(sf -> match(rextest, String(sf.file)) !== nothing, sfs)
-            if itest !== nothing && itest > 1
+            if from_testset(sfs)
                 push!(s.categories, FromTestCallee)
                 # It's not clear that the following is useful
                 tt = Base.unwrap_unionall(spectypes(itrig.callerframes[end].linfo))::DataType
@@ -1540,8 +1587,8 @@ function suggest(itrig::InferenceTrigger)
                     calleef = nothing
                     rtm = rtcallee.def::Method
                     isssa = false
-                    if isa(callee, GlobalRef) && isa(rtcallee.def, Method)
-                        calleef = getfield(callee.mod, callee.name)
+                    if isa(callee, Union{GlobalRef,Core.BindingPartition}) && isa(rtcallee.def, Method)
+                        calleef, _ = getcalleef(callee, ct)
                         if calleef === Core._apply_iterate
                             callee = stmt.args[3]
                             calleef, isssa = getcalleef(callee, ct)
@@ -1586,7 +1633,7 @@ function suggest(itrig::InferenceTrigger)
                     elseif isa(calleef, UnionAll)
                         tt = Base.unwrap_unionall(calleef)
                         if tt <: Type
-                            T = tt.parameters[1]
+                            T = typeparam(tt)
                         else
                             T = tt
                         end
@@ -1621,6 +1668,8 @@ end
 function getcalleef(@nospecialize(callee), ct)
     if isa(callee, GlobalRef)
         return getfield(callee.mod, callee.name), false
+    elseif isa(callee, Core.BindingPartition)   # replaces `GlobalRef` in optimized code on Julia 1.14+
+        return Base.partition_restriction(callee), false
     elseif isa(callee, Function) || isa(callee, Type)
         return callee, false
     elseif isa(callee, Core.SSAValue)
@@ -1717,10 +1766,13 @@ function Base.show(io::IO, cf::ClosureF)
     end
 end
 
+# Get `T` from `Type{T}`, which isn't a `DataType` on Julia 1.14+
+typeparam(@nospecialize(tt)) = isa(tt, DataType) ? tt.parameters[1] : tt.T
+
 function ft2f(@nospecialize(ft))
+    Base.isType(ft) && return typeparam(ft)
     if isa(ft, DataType)
-        return ft <: Type ? #= Type{T} =# ft.parameters[1] :
-               isdefined(ft, :instance) ? #= Function =# ft.instance : #= closure =# ClosureF(ft)
+        return isdefined(ft, :instance) ? #= Function =# ft.instance : #= closure =# ClosureF(ft)
     end
     error("unhandled: ", ft)
 end
