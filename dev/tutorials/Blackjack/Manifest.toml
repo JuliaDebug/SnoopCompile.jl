@@ -2,11 +2,11 @@
 
 julia_version = "1.12.0"
 manifest_format = "2.0"
-project_hash = "1a2a86f7825f5aad28745c990f2b948fcd598058"
+project_hash = "2be546443ffa4e70befa6630e779630ce921c58f"
 
 [[deps.Blackjack]]
 path = "."
-uuid = "2c903eab-56ee-4c10-9fcd-6222230e5374"
+uuid = "a5fe4d61-7d4c-4f9f-b3b8-aadb3c64689b"
 version = "0.1.0"
 
 [[deps.Dates]]

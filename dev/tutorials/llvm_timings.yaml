@@ -3,7 +3,7 @@
     "julia_NamedTuple_442":
         instructions: 25
         basicblocks: 1
-  time_ns: 1090468
+  time_ns: 1130501
   optlevel: 2
   after: 
     "julia_NamedTuple_442":
@@ -14,7 +14,7 @@
     "julia_#peakflops#66_449":
         instructions: 78
         basicblocks: 7
-  time_ns: 1064359
+  time_ns: 1275942
   optlevel: 1
   after: 
     "julia_#peakflops#66_449":
@@ -25,7 +25,7 @@
     "julia_peakflops_445":
         instructions: 13
         basicblocks: 1
-  time_ns: 229237
+  time_ns: 220318
   optlevel: 1
   after: 
     "julia_peakflops_445":
@@ -36,7 +36,7 @@
     "julia_peakflops_457":
         instructions: 19
         basicblocks: 1
-  time_ns: 570963
+  time_ns: 600127
   optlevel: 2
   after: 
     "julia_peakflops_457":
@@ -47,7 +47,7 @@
     "julia_ones_459":
         instructions: 197
         basicblocks: 33
-  time_ns: 3475503
+  time_ns: 3466544
   optlevel: 2
   after: 
     "julia_ones_459":
@@ -58,7 +58,7 @@
     "julia_*_466":
         instructions: 114
         basicblocks: 14
-  time_ns: 2116298
+  time_ns: 1905616
   optlevel: 2
   after: 
     "julia_*_466":
@@ -69,7 +69,7 @@
     "julia_getindex_473":
         instructions: 98
         basicblocks: 18
-  time_ns: 1683124
+  time_ns: 1650855
   optlevel: 2
   after: 
     "julia_getindex_473":

@@ -2,17 +2,17 @@
 
 julia_version = "1.12.0"
 manifest_format = "2.0"
-project_hash = "7564befa11c934fb45804c30d3276ebc5e81f7df"
+project_hash = "ea0187e4dfe2ab74258696f7bb8a8aa940de2f97"
 
 [[deps.Blackjack]]
 deps = ["PrecompileTools"]
 path = "/home/runner/work/SnoopCompile.jl/SnoopCompile.jl/docs/build/tutorials/Blackjack"
-uuid = "2c903eab-56ee-4c10-9fcd-6222230e5374"
+uuid = "a5fe4d61-7d4c-4f9f-b3b8-aadb3c64689b"
 version = "0.1.0"
 
 [[deps.BlackjackFacecards]]
 path = "."
-uuid = "8613aff5-c1b3-448a-9b9f-58fe150470e2"
+uuid = "77f1facb-82cf-4797-a067-1f9bc3ad14d5"
 version = "0.1.0"
 
 [[deps.Dates]]
