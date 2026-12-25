@@ -1,0 +1,10 @@
+name = "Blackjack"
+uuid = "ec21138d-59ba-40ed-b480-4780c97c57a1"
+version = "0.1.0"
+authors = ["runner "]
+
+[deps]
+PrecompileTools = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
+
+[compat]
+PrecompileTools = "1.4.0"
