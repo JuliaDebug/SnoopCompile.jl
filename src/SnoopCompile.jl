@@ -49,11 +49,12 @@ using Base: specializations
 # Parcel Regex
 const anonrex = r"#{1,2}\d+#{1,2}\d+"         # detect anonymous functions
 const kwrex = r"^#kw##(.*)$|^#([^#]*)##kw$"   # detect keyword-supplying functions (prior to Core.kwcall)
-const kwbodyrex = r"^##(\w[^#]*)#\d+"         # detect keyword body methods
+const kwbodyrex = r"^##(\w[^#]*)#(?:kw_body#)?\d+"   # detect keyword body methods ("#kw_body" is from Julia 1.14+)
 # Detect generators for @generated functions from the typename of `generator.gen`:
-# "##s123#456" on older Julia versions (through 1.12.0), "##123#456" on newer ones
-const genrex = r"^##s?\d+#\d+$"
-const innerrex = r"^#[^#]+#\d+"               # detect inner functions
+# "##s123#456" on older Julia versions (through 1.12.0), "##123#456" on newer ones,
+# "##name@generator##0" on 1.14+
+const genrex = r"^##s?\d+#\d+$|@generator##\d+$"
+const innerrex = r"^#[^#]+#(?:kw_body#)?\d+"  # detect inner functions
 
 include("utils.jl")
 

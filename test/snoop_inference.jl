@@ -430,8 +430,8 @@ end
     @eval M begin
         f1va(a...) = 1
         f2va(a...) = 2
-        docallva(ref, x) = ref[](x...)
-        function callsomething(args)
+        @inline docallva(ref, x) = ref[](x...)
+        @inline function callsomething(args)
             fref = Ref{Any}(rand() < 0.5 ? f1va : f2va)
             docallva(fref, args)
         end
