@@ -2,17 +2,17 @@
 
 julia_version = "1.12.0"
 manifest_format = "2.0"
-project_hash = "34d6813301e350e1476ba5def62c4d145464c503"
+project_hash = "7564befa11c934fb45804c30d3276ebc5e81f7df"
 
 [[deps.Blackjack]]
 deps = ["PrecompileTools"]
 path = "/home/runner/work/SnoopCompile.jl/SnoopCompile.jl/docs/build/tutorials/Blackjack"
-uuid = "7c76bcfd-bca1-4e71-bb49-19aaabbd4603"
+uuid = "2c903eab-56ee-4c10-9fcd-6222230e5374"
 version = "0.1.0"
 
 [[deps.BlackjackFacecards]]
 path = "."
-uuid = "7bfa06e1-c9c7-46ee-9dfd-431dbcce30e4"
+uuid = "8613aff5-c1b3-448a-9b9f-58fe150470e2"
 version = "0.1.0"
 
 [[deps.Dates]]
@@ -22,9 +22,9 @@ version = "1.11.0"
 
 [[deps.PrecompileTools]]
 deps = ["Preferences"]
-git-tree-sha1 = "edbeefc7a4889f528644251bdb5fc9ab5348bc2c"
+git-tree-sha1 = "1e697ad6f68af89cd3651bbe9b4a7b5d800adf5a"
 uuid = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
-version = "1.3.4"
+version = "1.4.0"
 
 [[deps.Preferences]]
 deps = ["TOML"]
