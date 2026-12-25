@@ -1,7 +1,7 @@
 name = "BlackjackFacecards"
-uuid = "77f1facb-82cf-4797-a067-1f9bc3ad14d5"
+uuid = "9dcb3d39-9059-42a9-9f62-0f77e448bc1d"
 version = "0.1.0"
 authors = ["runner "]
 
 [deps]
-Blackjack = "a5fe4d61-7d4c-4f9f-b3b8-aadb3c64689b"
+Blackjack = "edc3b444-ca8f-4a7d-9f7b-fcb0114bd459"
