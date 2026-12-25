@@ -33,6 +33,14 @@ function snoop_llvm(flags, func_file, llvm_file, commands)
             """
     process = open(`$(Base.julia_cmd()) $flags --eval $code_object --project=$(Base.active_project())`, stdout, write=true)
     serialize(process, quote
+        # The two logs are matched up by function name, but since Julia 1.14 the names can repeat
+        if hasfield(Base.CodegenParams, :unique_names)
+            let i = Base.fieldindex(Base.CodegenParams, :unique_names)
+                T = fieldtype(Base.CodegenParams, i)
+                p = cglobal(:jl_default_cgparams) + fieldoffset(Base.CodegenParams, i)
+                unsafe_store!(Ptr{T}(p), one(T))
+            end
+        end
         let func_io = open($func_file, "w"), llvm_io = open($llvm_file, "w")
             ccall(:jl_dump_emitted_mi_name, Nothing, (Ptr{Nothing},), func_io.handle)
             ccall(:jl_dump_llvm_opt, Nothing, (Ptr{Nothing},), llvm_io.handle)
